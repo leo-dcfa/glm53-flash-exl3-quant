@@ -10,11 +10,13 @@
 #   trace         calibration from the model's own answers ($TRACES/cal_trace.safetensors, see traces.sh)
 #   mix           bundled text + trace, 500 rows ($TRACES/cal_mix.safetensors, see make-mix.py)
 #   mae, mae-e<eps>   per-expert Hessians weighted by routing (--moe_affinity_eps 0.01, or <eps>)
+#   trace-mae-e<eps>  trace calibration with per-expert Hessians
 #   nosh          one factorisation per shared Hessian (--no-scaled_hessian)
 #   norefit       no post-LDLQ scale refit                                      (patched, EXL3_NO_REFIT)
 #   pooled        one gate/up input scale per MoE layer, no refit               (patched, EXL3_POOLED_SU)
 #   pooled-refit  the same, with the refit                                      (patched)
-#   base-s<n>     base with another sign-flip seed                              (patched, EXL3_SEED_OFFSET)
+#   <variant>-s<n>    any variant with another sign-flip seed (base-s1, trace-s1)    (patched, EXL3_SEED_OFFSET)
+# CAL_ROWS sets --cal_rows (exllamav3 default 250); MAE_ROWS sets --moe_affinity_rows (default 262144).
 # Long option names only: NVIDIA's CUTLASS DSL in the PyTorch image parses sys.argv when it loads and reads a short
 # "-hb" as "-h" (help), and the converter then exits 0 at the first MoE layer, looking finished.
 set -euo pipefail
@@ -23,20 +25,24 @@ V=${1:?variant}; shift || true
 OUT=$MODELS/$TAG-$V; WORK=${WORK_DIR:-$Q/work-$TAG-$V}
 if [ -n "${BITS:-}" ]; then TARGET=(--bits $BITS); else TARGET=(--recipe /src/${RECIPE:-recipe-experts.yaml}); fi
 BITARGS=(--head_bits ${HEAD_BITS:-16} --mtp_bits ${MTP_BITS:-16} --vision_bits ${VISION_BITS:-16})
-PATCHED=0; ENVS=()
-case $V in
+PATCHED=0; ENVS=(); B=$V; SEED=
+if [[ $V =~ ^(.+)-s([0-9]+)$ ]]; then B=${BASH_REMATCH[1]}; SEED=${BASH_REMATCH[2]}; fi
+case $B in
   base)         VARGS=() ;;
   trace)        VARGS=(--cal_data /traces/cal_trace.safetensors) ;;
   mix)          VARGS=(--cal_data /traces/cal_mix.safetensors --cal_rows 500) ;;
   mae)          VARGS=(--moe_affinity_eps 0.01) ;;
-  mae-e*)       VARGS=(--moe_affinity_eps ${V#mae-e}) ;;
+  mae-e*)       VARGS=(--moe_affinity_eps ${B#mae-e}) ;;
+  trace-mae-e*) VARGS=(--cal_data /traces/cal_trace.safetensors --moe_affinity_eps ${B#trace-mae-e}) ;;
   nosh)         VARGS=(--no-scaled_hessian) ;;
   norefit)      VARGS=(); PATCHED=1; ENVS=(-e EXL3_NO_REFIT=1) ;;
   pooled)       VARGS=(); PATCHED=1; ENVS=(-e EXL3_POOLED_SU=1 -e EXL3_NO_REFIT=1) ;;
   pooled-refit) VARGS=(); PATCHED=1; ENVS=(-e EXL3_POOLED_SU=1) ;;
-  base-s*)      VARGS=(); PATCHED=1; ENVS=(-e EXL3_SEED_OFFSET=${V#base-s}) ;;
   *) echo "unknown variant $V"; exit 2 ;;
 esac
+if [ -n "${CAL_ROWS:-}" ]; then VARGS+=(--cal_rows $CAL_ROWS); fi
+if [ -n "${MAE_ROWS:-}" ]; then VARGS+=(--moe_affinity_rows $MAE_ROWS); fi
+if [ -n "$SEED" ]; then PATCHED=1; ENVS+=(-e EXL3_SEED_OFFSET=$SEED); fi
 mkdir -p "$OUT" "$WORK" "$TRACES"
 # exllamav3's --codebook defaults to mul1 rather than "unset", so a bare --resume silently swaps a saved mcg for
 # mul1 (one warning line). Pass the saved codebook back explicitly.
