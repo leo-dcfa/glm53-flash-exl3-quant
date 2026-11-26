@@ -1,0 +1,7 @@
+# Only the routed experts become EXL3 (4 bpw); every other tensor with a budget stays unquantised (16).
+# Later entries override earlier ones. MTP, head, embedding and vision layers take --mtp_bits/--head_bits/
+# --embed_bits/--vision_bits instead (convert.sh sets them to 16).
+target_bpw: 4.0
+tensors:
+  "*": 16
+  "*.mlp.experts.*": 4

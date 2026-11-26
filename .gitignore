@@ -1,0 +1,6 @@
+local.env
+patches/*.orig.py
+patches/quantize.py
+patches/convert_model.py
+__pycache__/
+*.bak

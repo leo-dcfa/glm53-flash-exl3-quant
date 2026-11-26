@@ -1,0 +1,36 @@
+EXL3 quants of GLM-5.3 Flash, made and measured from scratch
+Copyright 2026 Leo Alves
+
+This project's own scripts and documentation are licensed under the Apache License, Version 2.0 (see LICENSE). If you
+redistribute this project or a modified version of it, keep this NOTICE file and state what you changed
+(Apache-2.0, section 4).
+
+This project builds on third-party work that keeps its own licence:
+
+exllamav3
+  https://github.com/turboderp-org/exllamav3
+  The Dockerfile builds exllamav3 at a pinned commit; every script runs its converter and evaluation tools.
+  patches/make-patches.py modifies two exllamav3 files copied out of that image at build time, and quotes short
+  passages of them as the places to change. Those passages, and any patched copy, stay under exllamav3's licence:
+
+    MIT License
+
+    Copyright (c) 2025 Turboderp
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
