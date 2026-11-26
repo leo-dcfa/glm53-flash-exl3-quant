@@ -51,17 +51,27 @@ def walk(m):
     if isinstance(m, BlockSparseMLP) and m.routing_gate is not None: wrap(m)
     for s in m.modules: walk(s)
 
-params = [{} for _ in rows]
-states = [model.prepare_inputs(r, p) for r, p in zip(rows, params)]
-for idx, module in enumerate(model.modules):
-    if module == model.modules[-1]: break                 # the head: no routing
-    config.stc.begin_deferred_load(); module.load(dev if not module.caps.get("prefer_cpu") else "cpu"); config.stc.end_deferred_load()
-    walk(module)
-    for b in range(len(states)):
-        cur["tag"] = tag_idx[b]; params[b]["dev_cache"] = None
-        s = module.prepare_for_device(states[b], params[b])
-        states[b] = module.forward(s, params[b]).clone()
-    module.unload(); torch.cuda.empty_cache()
-    print(f"module {idx} {module.key} done, MoE layers counted: {len(counts)}", flush = True)
+# Hidden states take ~65 KB per token on GLM-5.3 Flash (hyper-connections widen the residual), so the rows go
+# through the model in chunks of COV_CHUNK_TOKENS (default 500k, ~33 GB); each chunk reloads every layer.
+chunk_tokens = int(os.environ.get("COV_CHUNK_TOKENS", 500000))
+chunks, c, t = [], [], 0
+for i, r in enumerate(rows):
+    if c and t + r.shape[-1] > chunk_tokens: chunks.append(c); c, t = [], 0
+    c.append(i); t += r.shape[-1]
+if c: chunks.append(c)
+for ci, chunk in enumerate(chunks):
+    params = [{} for _ in chunk]
+    states = [model.prepare_inputs(rows[i], p) for i, p in zip(chunk, params)]
+    for idx, module in enumerate(model.modules):
+        if module == model.modules[-1]: break             # the head: no routing
+        config.stc.begin_deferred_load(); module.load(dev if not module.caps.get("prefer_cpu") else "cpu"); config.stc.end_deferred_load()
+        walk(module)
+        for b in range(len(states)):
+            cur["tag"] = tag_idx[chunk[b]]; params[b]["dev_cache"] = None
+            s = module.prepare_for_device(states[b], params[b])
+            states[b] = module.forward(s, params[b]).clone()
+        module.unload(); torch.cuda.empty_cache()
+    del states
+    print(f"chunk {ci + 1}/{len(chunks)} done ({len(chunk)} rows), MoE layers counted: {len(counts)}", flush = True)
 torch.save({"names": names, "counts": counts, "rows": {t: tags.count(t) for t in names}}, out_path)
 print("COVERAGE SAVED", out_path, flush = True)
