@@ -17,6 +17,7 @@
 #   pooled-refit  the same, with the refit                                      (patched)
 #   <variant>-s<n>    any variant with another sign-flip seed (base-s1, trace-s1)    (patched, EXL3_SEED_OFFSET)
 # CAL_ROWS sets --cal_rows (exllamav3 default 250); MAE_ROWS sets --moe_affinity_rows (default 262144).
+# DOCKER_EXTRA: extra docker run arguments, e.g. a mounted replacement for one converter file (one-off experiments).
 # Long option names only: NVIDIA's CUTLASS DSL in the PyTorch image parses sys.argv when it loads and reads a short
 # "-hb" as "-h" (help), and the converter then exits 0 at the first MoE layer, looking finished.
 set -euo pipefail
@@ -62,4 +63,4 @@ fi
 docker rm -f exl3-convert-$V >/dev/null 2>&1 || true
 exec docker run --name exl3-convert-$V --gpus all --ipc host --ulimit memlock=-1 --ulimit stack=67108864 \
   -v "$SRC":/src_model:ro -v "$OUT":/out -v "$WORK":/work -v "$TRACES":/traces:ro \
-  -v "$HERE":/src:ro "${PATCH[@]}" "$IMAGE" python convert.py "${ARGS[@]}"
+  -v "$HERE":/src:ro "${PATCH[@]}" ${DOCKER_EXTRA:-} "$IMAGE" python convert.py "${ARGS[@]}"
